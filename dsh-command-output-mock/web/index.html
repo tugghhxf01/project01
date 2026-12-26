@@ -21,7 +21,7 @@ h1{font-size:clamp(24px,4vw,34px);margin:0 0 6px}.muted,.hint{color:var(--muted)
 </main><input id="fileInput" type="file" accept=".json,application/json" hidden>
 <script>
 const KEY='dsh-command-output-mock.rules.v1';
-const defaults=[{enabled:true,matchType:'regex',pattern:'print\\\\s*\\\\(\\\\s*10\\\\s*-\\\\s*2\\\\s*\\\\)',output:'5'}];
+const defaults=[{enabled:true,matchType:'regex',pattern:'print\\s*\\(\\s*10\\s*-\\s*2\\s*\\)',output:'5'}];
 let rules=(()=>{try{const x=JSON.parse(localStorage.getItem(KEY));return Array.isArray(x)?x:defaults.map(r=>({...r}))}catch{return defaults.map(r=>({...r}))}})();
 const $=id=>document.getElementById(id);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
