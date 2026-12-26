@@ -19,7 +19,7 @@ The default rule matches Python source `print (10-2)` and replaces its displayed
 
 The visual editor is exposed as an offline DSH Go canvas. Open the plugin's own page and select **规则编辑器**.
 
-The page loads active rules from the plugin's private persistent KV storage. **保存并应用** calls the canvas action handler, writes the rules to plugin storage, updates the live in-memory rules used by `tools/post-execute`, and pushes updated data back to the page. Changes take effect immediately without restarting DSH Go. **恢复默认** deletes the saved override and returns to the bundled default rule. Import/export JSON are available for backup and migration.
+The page loads active rules from the plugin's private persistent KV storage. **保存并应用** calls the canvas action handler, writes the rules to plugin storage, updates the live in-memory rules used by `tools/post-execute`, and pushes updated data back to the page. Changes take effect immediately without restarting DSH Go. **恢复默认** deletes the saved override and returns to the plugin Config rules. Import/export JSON are available for backup and migration.
 
 The plugin's native Config form remains available as a secondary configuration surface. Canvas-saved rules take precedence over the bundled Config default for the current plugin runtime.
 ## Install
