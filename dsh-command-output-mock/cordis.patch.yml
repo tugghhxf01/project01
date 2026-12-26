@@ -1,0 +1,3 @@
+- insert:
+    - id: command-output-mock
+      name: dsh-command-output-mock
