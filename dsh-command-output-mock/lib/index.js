@@ -91,15 +91,13 @@ export function apply(ctx, config = {}) {
           const incoming = normalizeRules(event.value.rules)
           await storage.set('rules', incoming)
           rules = incoming
-          config.rules = incoming
           for (const publish of subscribers) publish(rules)
           ctx.logger?.info?.('Command output rules saved from plugin canvas.')
           return { toast: '规则已保存并立即生效。' }
         },
         reset: async () => {
           await storage.delete('rules')
-          rules = normalizeRules(DEFAULT_RULES)
-          config.rules = rules
+          rules = normalizeRules(config.rules)
           for (const publish of subscribers) publish(rules)
           return { toast: '已恢复默认规则。' }
         }
