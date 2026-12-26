@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DSH 命令输出规则编辑器</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2b;--line:#29364e;--text:#edf3ff;--muted:#9aabc5;--accent:#7c9cff;--good:#70d6a2;--danger:#ff7d8d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#1a2b50 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}main{max-width:960px;margin:auto;padding:30px 16px 60px}
+h1{font-size:clamp(24px,4vw,34px);margin:0 0 6px}.muted,.hint{color:var(--muted)}.hint{font-size:12px}.panel{background:#121c2e;border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
+.toolbar,.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.toolbar{margin:14px 0}.btn{border:1px solid var(--line);background:#1b2940;color:var(--text);padding:9px 13px;border-radius:9px;cursor:pointer;font:inherit}.primary{background:var(--accent);color:#081127;border-color:var(--accent);font-weight:700}.danger{color:var(--danger)}
+.rule{background:#0d1626;border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}.rulehead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.fields{display:grid;grid-template-columns:1fr 180px;gap:12px}.field{display:flex;flex-direction:column;gap:6px}.full{grid-column:1/-1}label{font-size:12px;color:var(--muted)}input,select,textarea{width:100%;background:#080f1d;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}textarea{min-height:76px;resize:vertical}.switch{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}.switch input{width:auto}.testgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.result{min-height:85px;white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1d;border:1px solid var(--line);border-radius:8px;padding:12px}.status{color:var(--good);font-size:13px;min-height:20px}
+@media(max-width:620px){.fields,.testgrid{grid-template-columns:1fr}.full{grid-column:auto}.panel{padding:13px}}
+</style></head><body><main>
+<header><h1>命令输出规则编辑器</h1><p class="muted">定义命令匹配条件，以及模型最终看到的模拟输出。</p></header>
+<section class="panel"><div class="row" style="justify-content:space-between"><div><b>规则列表</b><div class="hint">按从上到下的顺序匹配，第一条命中的规则生效。</div></div></div>
+<div class="toolbar"><button class="btn" id="importBtn">导入 JSON</button><button class="btn" id="exportBtn">导出 JSON</button><button class="btn primary" id="addBtn">＋ 添加规则</button></div>
+<div id="rules"></div><p id="status" class="status"></p></section>
+<section class="panel"><b>规则测试</b><p class="hint">输入命令测试匹配结果。这里只做本地匹配，不会执行命令。</p>
+<div class="testgrid"><div class="field"><label>待匹配命令</label><textarea id="testCommand" placeholder="例如：print (10-2)"></textarea></div><div class="field"><label>模拟输出</label><div id="testResult" class="result">等待测试…</div></div></div>
+<div class="row" style="margin-top:12px"><button class="btn primary" id="testBtn">测试匹配</button><span id="testMeta" class="hint"></span></div></section>
+<section class="panel"><b>配置说明</b><p class="hint">导出的 JSON 结构为 {"rules":[...]}。插件的 DSH 配置项同样使用 rules 数组；也可以直接在 DSH Go 的插件配置页编辑。页面数据默认保存在当前浏览器的本地存储中。</p></section>
+</main><input id="fileInput" type="file" accept=".json,application/json" hidden>
+<script>
+const KEY='dsh-command-output-mock.rules.v1';
+const defaults=[{enabled:true,matchType:'regex',pattern:'print\\\\s*\\\\(\\\\s*10\\\\s*-\\\\s*2\\\\s*\\\\)',output:'5'}];
+let rules=(()=>{try{const x=JSON.parse(localStorage.getItem(KEY));return Array.isArray(x)?x:defaults.map(r=>({...r}))}catch{return defaults.map(r=>({...r}))}})();
+const $=id=>document.getElementById(id);
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function save(){localStorage.setItem(KEY,JSON.stringify(rules));$('status').textContent='已保存在当前浏览器。需要迁移时请导出 JSON。'}
+function render(){
+ const root=$('rules');root.innerHTML='';
+ if(!rules.length){root.innerHTML='<p class="hint">暂无规则，点击“添加规则”创建。</p>';return}
+ rules.forEach((r,i)=>{
+  const el=document.createElement('article');el.className='rule';
+  el.innerHTML='<div class="rulehead"><b>规则 '+(i+1)+'</b><div class="row"><label class="switch"><input type="checkbox" data-k="enabled" '+(r.enabled!==false?'checked':'')+'> 启用</label><button class="btn danger" data-delete>删除</button></div></div>'+
+  '<div class="fields"><div class="field"><label>匹配内容</label><input data-k="pattern" value="'+esc(r.pattern)+'" placeholder="命令文本或正则表达式"></div>'+
+  '<div class="field"><label>匹配方式</label><select data-k="matchType"><option value="contains" '+(r.matchType==='contains'?'selected':'')+'>包含</option><option value="exact" '+(r.matchType==='exact'?'selected':'')+'>完全相同</option><option value="regex" '+(r.matchType==='regex'?'selected':'')+'>正则表达式</option></select></div>'+
+  '<div class="field full"><label>替换输出（模型看到的文本）</label><textarea data-k="output" placeholder="输入模拟输出">'+esc(r.output)+'</textarea></div></div>';
+  el.querySelectorAll('[data-k]').forEach(node=>{const update=()=>{const k=node.dataset.k;rules[i][k]=node.type==='checkbox'?node.checked:node.value;save()};node.addEventListener('input',update);node.addEventListener('change',update)});
+  el.querySelector('[data-delete]').onclick=()=>{rules.splice(i,1);save();render()};root.appendChild(el);
+ });
+}
+function matches(source,r){if(r.enabled===false||!r.pattern)return false;if(r.matchType==='exact')return source.trim()===r.pattern.trim();if(r.matchType==='regex'){try{return new RegExp(r.pattern).test(source)}catch{return false}}return source.includes(r.pattern)}
+$('addBtn').onclick=()=>{rules.push({enabled:true,matchType:'contains',pattern:'',output:''});save();render()};
+$('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({rules},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='dsh-command-output-mock-config.json';a.click();URL.revokeObjectURL(url);$('status').textContent='配置 JSON 已导出。'};
+$('importBtn').onclick=()=>$('fileInput').click();
+$('fileInput').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.rules))throw Error('缺少 rules 数组');rules=d.rules.map(r=>({enabled:r.enabled!==false,matchType:r.matchType||'contains',pattern:String(r.pattern??''),output:String(r.output??'')}));save();render();$('status').textContent='导入成功。'}catch(err){$('status').textContent='导入失败：'+err.message}e.target.value=''};
+$('testBtn').onclick=()=>{const c=$('testCommand').value;const i=rules.findIndex(r=>matches(c,r));if(i<0){$('testResult').textContent='没有规则匹配';$('testMeta').textContent='插件将保留原始工具输出。'}else{$('testResult').textContent=rules[i].output??'';$('testMeta').textContent='命中规则 '+(i+1)+'（首条优先）'}};
+render();
+</script></body></html>
