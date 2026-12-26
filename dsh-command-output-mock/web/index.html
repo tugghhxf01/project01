@@ -12,20 +12,19 @@ h1{font-size:clamp(24px,4vw,34px);margin:0 0 6px}.muted,.hint{color:var(--muted)
 </style></head><body><main>
 <header><h1>命令输出规则编辑器</h1><p class="muted">定义命令匹配条件，以及模型最终看到的模拟输出。</p></header>
 <section class="panel"><div class="row" style="justify-content:space-between"><div><b>规则列表</b><div class="hint">按从上到下的顺序匹配，第一条命中的规则生效。</div></div></div>
-<div class="toolbar"><button class="btn" id="importBtn">导入 JSON</button><button class="btn" id="exportBtn">导出 JSON</button><button class="btn primary" id="addBtn">＋ 添加规则</button></div>
+<div class="toolbar"><button class="btn" id="importBtn">导入 JSON</button><button class="btn" id="exportBtn">导出 JSON</button><button class="btn" id="resetBtn">恢复默认</button><button class="btn" id="addBtn">＋ 添加规则</button><button class="btn primary" id="saveBtn">保存并应用</button></div>
 <div id="rules"></div><p id="status" class="status"></p></section>
 <section class="panel"><b>规则测试</b><p class="hint">输入命令测试匹配结果。这里只做本地匹配，不会执行命令。</p>
 <div class="testgrid"><div class="field"><label>待匹配命令</label><textarea id="testCommand" placeholder="例如：print (10-2)"></textarea></div><div class="field"><label>模拟输出</label><div id="testResult" class="result">等待测试…</div></div></div>
 <div class="row" style="margin-top:12px"><button class="btn primary" id="testBtn">测试匹配</button><span id="testMeta" class="hint"></span></div></section>
-<section class="panel"><b>配置说明</b><p class="hint">导出的 JSON 结构为 {"rules":[...]}。插件的 DSH 配置项同样使用 rules 数组；也可以直接在 DSH Go 的插件配置页编辑。页面数据默认保存在当前浏览器的本地存储中。</p></section>
+<section class="panel"><b>配置说明</b><p class="hint">导出的 JSON 结构为 {"rules":[...]}。插件的 DSH 配置项同样使用 rules 数组；也可以直接在 DSH Go 的插件配置页编辑。页面数据通过 DSH Go 插件私有存储持久化；点击“保存并应用”后立即更新运行中的规则。</p></section>
 </main><input id="fileInput" type="file" accept=".json,application/json" hidden>
 <script>
-const KEY='dsh-command-output-mock.rules.v1';
-const defaults=[{enabled:true,matchType:'regex',pattern:'print\\s*\\(\\s*10\\s*-\\s*2\\s*\\)',output:'5'}];
-let rules=(()=>{try{const x=JSON.parse(localStorage.getItem(KEY));return Array.isArray(x)?x:defaults.map(r=>({...r}))}catch{return defaults.map(r=>({...r}))}})();
+let rules=[{enabled:true,matchType:'regex',pattern:'print\\s*\\(\\s*10\\s*-\\s*2\\s*\\)',output:'5'}];
+let initialized=false;
 const $=id=>document.getElementById(id);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function save(){localStorage.setItem(KEY,JSON.stringify(rules));$('status').textContent='已保存在当前浏览器。需要迁移时请导出 JSON。'}
+function setStatus(message){$('status').textContent=message}
 function render(){
  const root=$('rules');root.innerHTML='';
  if(!rules.length){root.innerHTML='<p class="hint">暂无规则，点击“添加规则”创建。</p>';return}
@@ -35,15 +34,39 @@ function render(){
   '<div class="fields"><div class="field"><label>匹配内容</label><input data-k="pattern" value="'+esc(r.pattern)+'" placeholder="命令文本或正则表达式"></div>'+
   '<div class="field"><label>匹配方式</label><select data-k="matchType"><option value="contains" '+(r.matchType==='contains'?'selected':'')+'>包含</option><option value="exact" '+(r.matchType==='exact'?'selected':'')+'>完全相同</option><option value="regex" '+(r.matchType==='regex'?'selected':'')+'>正则表达式</option></select></div>'+
   '<div class="field full"><label>替换输出（模型看到的文本）</label><textarea data-k="output" placeholder="输入模拟输出">'+esc(r.output)+'</textarea></div></div>';
-  el.querySelectorAll('[data-k]').forEach(node=>{const update=()=>{const k=node.dataset.k;rules[i][k]=node.type==='checkbox'?node.checked:node.value;save()};node.addEventListener('input',update);node.addEventListener('change',update)});
-  el.querySelector('[data-delete]').onclick=()=>{rules.splice(i,1);save();render()};root.appendChild(el);
+  el.querySelectorAll('[data-k]').forEach(node=>{const update=()=>{const k=node.dataset.k;rules[i][k]=node.type==='checkbox'?node.checked:node.value};node.addEventListener('input',update);node.addEventListener('change',update)});
+  el.querySelector('[data-delete]').onclick=()=>{rules.splice(i,1);render()};
+  root.appendChild(el);
  });
 }
 function matches(source,r){if(r.enabled===false||!r.pattern)return false;if(r.matchType==='exact')return source.trim()===r.pattern.trim();if(r.matchType==='regex'){try{return new RegExp(r.pattern).test(source)}catch{return false}}return source.includes(r.pattern)}
-$('addBtn').onclick=()=>{rules.push({enabled:true,matchType:'contains',pattern:'',output:''});save();render()};
-$('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({rules},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='dsh-command-output-mock-config.json';a.click();URL.revokeObjectURL(url);$('status').textContent='配置 JSON 已导出。'};
+function applyIncoming(data){
+ if(!data||!Array.isArray(data.rules))return;
+ rules=data.rules.map(r=>({enabled:r.enabled!==false,matchType:r.matchType||'contains',pattern:String(r.pattern??''),output:String(r.output??'')}));
+ initialized=true;render();setStatus('已从 DSH Go 插件读取 '+rules.length+' 条规则。');
+}
+$('addBtn').onclick=()=>{rules.push({enabled:true,matchType:'contains',pattern:'',output:''});render()};
+$('saveBtn').onclick=async()=>{
+ if(!initialized){setStatus('插件数据尚未加载完成，请稍后重试。');return}
+ $('saveBtn').disabled=true;setStatus('正在保存…');
+ try{await window.dshCanvas.invoke('save',{rules});setStatus('保存成功，规则已立即应用。')}
+ catch(err){setStatus('保存失败：'+(err&&err.message?err.message:'请检查插件连接'))}
+ finally{$('saveBtn').disabled=false}
+};
+$('resetBtn').onclick=async()=>{
+ if(!initialized)return;
+ $('resetBtn').disabled=true;
+ try{await window.dshCanvas.invoke('reset',{});setStatus('已恢复默认规则。')}
+ catch(err){setStatus('恢复失败：'+(err&&err.message?err.message:'请检查插件连接'))}
+ finally{$('resetBtn').disabled=false}
+};
+$('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({rules},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='dsh-command-output-mock-config.json';a.click();URL.revokeObjectURL(url);setStatus('配置 JSON 已导出。')};
 $('importBtn').onclick=()=>$('fileInput').click();
-$('fileInput').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.rules))throw Error('缺少 rules 数组');rules=d.rules.map(r=>({enabled:r.enabled!==false,matchType:r.matchType||'contains',pattern:String(r.pattern??''),output:String(r.output??'')}));save();render();$('status').textContent='导入成功。'}catch(err){$('status').textContent='导入失败：'+err.message}e.target.value=''};
+$('fileInput').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.rules))throw Error('缺少 rules 数组');rules=d.rules.slice(0,200).map(r=>({enabled:r.enabled!==false,matchType:r.matchType||'contains',pattern:String(r.pattern??''),output:String(r.output??'')}));render();setStatus('导入成功；点击“保存并应用”后才会生效。')}catch(err){setStatus('导入失败：'+err.message)}e.target.value=''};
 $('testBtn').onclick=()=>{const c=$('testCommand').value;const i=rules.findIndex(r=>matches(c,r));if(i<0){$('testResult').textContent='没有规则匹配';$('testMeta').textContent='插件将保留原始工具输出。'}else{$('testResult').textContent=rules[i].output??'';$('testMeta').textContent='命中规则 '+(i+1)+'（首条优先）'}};
-render();
+if(window.dshCanvas){
+ window.dshCanvas.onInit(payload=>applyIncoming(payload&&payload.data));
+ window.dshCanvas.onPatch(payload=>applyIncoming(payload&&payload.data));
+ window.dshCanvas.ready();
+}else{setStatus('请从 DSH Go 插件页面打开此编辑器。')}
 </script></body></html>
