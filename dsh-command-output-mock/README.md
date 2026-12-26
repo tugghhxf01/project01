@@ -15,11 +15,11 @@ Each rule has:
 
 The default rule matches Python source `print (10-2)` and replaces its displayed output with `5`.
 
-## Browser rules editor
+## DSH Go plugin page
 
-Open `web/index.html` in a browser for a visual rule editor. It supports adding/removing rules, enabling/disabling them, selecting matching modes, testing a command locally, and importing/exporting JSON. The editor stores its working copy in that browser's local storage.
+The visual editor is exposed as an offline DSH Go canvas (`dshGo.contributes.canvases`). Open the plugin's own page and select **规则编辑器**; the editor is bundled with the plugin, so no separate browser tab or GitHub Pages deployment is needed.
 
-The page is a standalone editor; it does not directly write to a running DSH host. Export its JSON and use the resulting `rules` array as the source when configuring the plugin. For live settings, use DSH Go's plugin configuration page.
+The canvas sandbox provides in-memory browser storage only. Export the JSON to keep a backup, or import it again when reopening the editor. The editor currently does not write directly to the plugin's `rules` runtime configuration; use the plugin configuration page to apply rules to the hook.
 
 ## Install
 
