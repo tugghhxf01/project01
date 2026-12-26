@@ -5,11 +5,44 @@
   "type": "module",
   "main": "lib/index.js",
   "exports": "./lib/index.js",
-  "files": ["lib", "web", "cordis.patch.yml", "README.md"],
-  "engines": {"node": ">=22.19.0"},
+  "files": [
+    "lib",
+    "web",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "peerDependencies": {
     "@deepseek-ai/dsh-tools": "*",
     "@deepseek-ai/schemastery": "*"
   },
-  "dsh": {"bundle": {"patch": "cordis.patch.yml"}}
+  "dsh": {
+    "bundle": {
+      "patch": "cordis.patch.yml"
+    }
+  },
+  "dshGo": {
+    "v": 1,
+    "title": "命令输出规则",
+    "icon": "sliders-horizontal",
+    "capabilities": [
+      "canvas"
+    ],
+    "contributes": {
+      "canvases": [
+        {
+          "id": "rules-editor",
+          "title": "规则编辑器",
+          "root": "web",
+          "entry": "index.html",
+          "placement": [
+            "plugin"
+          ],
+          "presentation": "page"
+        }
+      ]
+    }
+  }
 }
